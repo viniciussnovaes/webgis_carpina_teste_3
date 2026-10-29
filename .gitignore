@@ -13,3 +13,4 @@ _orto_check.html
 
 # Credenciais locais do Supabase (NUNCA versionar)
 .env*
+__pycache__/
