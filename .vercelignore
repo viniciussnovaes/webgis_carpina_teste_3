@@ -1,0 +1,19 @@
+# Dados cadastrais NÃO são publicados como arquivos estáticos:
+# ficam no bucket privado "camadas" do Supabase (ver SEGURANCA.md).
+Arquivos_base/*.geojson
+Arquivos_base/*.qmd
+Arquivos_base/*.vrt
+tiles/
+*.ecw
+*.vrt
+
+# Arquivos de trabalho / documentação interna
+supabase/
+*.md
+.claude/
+index copy.html
+*_backup.html
+
+# Credenciais e scripts de configuração
+.env*
+scripts/

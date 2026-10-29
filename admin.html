@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Usuários — WebGIS Carpina</title>
+<link rel="stylesheet" href="./lib/fontawesome/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/painel.css">
+<style>html:not(.wg-auth-ok) body{visibility:hidden}</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="hdr-l">
+    <img class="hdr-logo" src="./Arquivos_base/Logo_Carpina.jpg" alt="Brasão da Prefeitura de Carpina">
+    <div>
+      <h1>Administração de usuários</h1>
+      <p>WebGIS Municipal de Carpina &bull; Controle de acesso</p>
+    </div>
+  </div>
+  <div class="hdr-r">
+    <span class="nm"><i class="fa-solid fa-user-shield"></i> <span id="eu"></span></span>
+    <a class="hdr-btn" href="./index.html"><i class="fa-solid fa-map"></i> <span class="nm">Abrir mapa</span></a>
+    <button class="hdr-btn" type="button" id="b-sair"><i class="fa-solid fa-right-from-bracket"></i> <span class="nm">Sair</span></button>
+  </div>
+</header>
+
+<main class="adm">
+  <div class="kpis" id="kpis">
+    <button class="kpi pend" type="button" data-f="pendente" aria-pressed="false"><div class="n" id="k-pendente">–</div><div class="l"><i class="fa-solid fa-hourglass-half"></i> Aguardando aprovação</div></button>
+    <button class="kpi" type="button" data-f="aprovado" aria-pressed="false"><div class="n" id="k-aprovado">–</div><div class="l"><i class="fa-solid fa-circle-check"></i> Aprovados</div></button>
+    <button class="kpi" type="button" data-f="recusado" aria-pressed="false"><div class="n" id="k-recusado">–</div><div class="l"><i class="fa-solid fa-ban"></i> Recusados</div></button>
+    <button class="kpi" type="button" data-f="bloqueado" aria-pressed="false"><div class="n" id="k-bloqueado">–</div><div class="l"><i class="fa-solid fa-lock"></i> Bloqueados</div></button>
+    <button class="kpi" type="button" data-f="" aria-pressed="true"><div class="n" id="k-total">–</div><div class="l"><i class="fa-solid fa-users"></i> Todos os usuários</div></button>
+  </div>
+
+  <section class="panel">
+    <div class="panel-h">
+      <h2><i class="fa-solid fa-users"></i> <span id="t-usuarios">Usuários e solicitações</span></h2>
+      <div class="tools">
+        <input type="search" id="busca" placeholder="Buscar nome, e-mail, órgão…" aria-label="Buscar usuários">
+        <button class="btn sec" type="button" id="b-csv"><i class="fa-solid fa-file-csv"></i> CSV</button>
+        <button class="btn sec" type="button" id="b-atualizar"><i class="fa-solid fa-rotate"></i> Atualizar</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Usuário</th><th>Órgão / Cargo</th><th>Motivo do acesso</th><th>Solicitado em</th>
+          <th>Status</th><th>Último acesso</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="tb-usuarios"></tbody>
+      </table>
+    </div>
+    <div class="vazio" id="v-usuarios" hidden>Nenhum usuário encontrado.</div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-h">
+      <h2><i class="fa-solid fa-clock-rotate-left"></i> Registro de acessos <span class="voce">(últimos 200 eventos)</span></h2>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Data / hora</th><th>Usuário</th><th>Evento</th><th>Detalhe</th></tr></thead>
+        <tbody id="tb-log"></tbody>
+      </table>
+    </div>
+    <div class="vazio" id="v-log" hidden>Nenhum evento registrado.</div>
+  </section>
+</main>
+
+<script src="./lib/supabase.js"></script>
+<script src="./js/config.js"></script>
+<script src="./js/auth.js"></script>
+<script src="./js/admin.js"></script>
+</body>
+</html>

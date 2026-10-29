@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
 <title>WebGIS — Prefeitura Municipal de Carpina</title>
 
 <!-- Bibliotecas locais (funcionam offline / rede interna) -->
@@ -12,6 +13,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="./lib/leaflet/leaflet.js"></script>
 <script src="./lib/proj4.js"></script>
+<!-- Autenticação (Supabase) -->
+<script src="./lib/supabase.js"></script>
+<script src="./js/config.js"></script>
+<script src="./js/auth.js"></script>
 <style>
 :root{
   --pu:#7B2D8B;--pu-d:#5C1E6B;--pu-l:#9B4DAB;--pu-xl:#C47ED4;
@@ -34,8 +39,18 @@ button{font-family:inherit}
 #hdr-logo{height:46px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);background:#fff}
 #hdr-title h1{font-size:17px;font-weight:700;letter-spacing:.2px;line-height:1.2}
 #hdr-title p{font-size:11.5px;opacity:.82;font-weight:400;margin-top:1px}
-#hdr-r{display:flex;align-items:center;gap:10px;font-size:12px;opacity:.9}
+#hdr-r{display:flex;align-items:center;gap:10px;font-size:12px;opacity:.9;margin-left:auto}
 #hdr-r i{font-size:14px}
+#hdr-user{display:flex;align-items:center;gap:8px;margin-left:14px;font-size:12.5px}
+#hdr-user .u-nome{display:flex;align-items:center;gap:6px;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hdr-user .u-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);
+  border-radius:7px;padding:6px 10px;cursor:pointer;text-decoration:none;font-size:12px;font-weight:500}
+#hdr-user .u-btn:hover{background:rgba(255,255,255,.26)}
+/* Enquanto o acesso não é confirmado, nada do sistema aparece */
+#auth-gate{position:fixed;inset:0;z-index:5000;background:var(--lg);display:flex;align-items:center;justify-content:center;
+  gap:10px;color:var(--pu-d);font-size:14px;font-weight:500}
+html.wg-auth-ok #auth-gate{display:none}
+html:not(.wg-auth-ok) #hdr,html:not(.wg-auth-ok) #wrap{visibility:hidden}
 
 /* ── LAYOUT ── */
 #wrap{display:flex;height:calc(100vh - 62px - 26px);overflow:hidden;position:relative}
@@ -259,6 +274,12 @@ button{font-family:inherit}
 @media (max-width:760px){
   #hdr-title p{display:none}
   #hdr-r{display:none}
+  #hdr{padding:0 10px}
+  #hdr-l{min-width:0;flex:1}
+  #hdr-title{min-width:0}
+  #hdr-title h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hdr-user{margin-left:6px;flex-shrink:0}
+  #hdr-user .u-nome,#hdr-user .u-txt{display:none}
   #tog{display:none}
   /* Bottom sheet arrastável (padrão Google Maps) */
   #sb{
@@ -284,7 +305,7 @@ button{font-family:inherit}
 
 /* ── PRINT ── */
 @media print{
-  #hdr-r,#sb,#tog,#tb,#bmp,#stb,#at-panel,#measure-box,#sb-backdrop,#err,#fi-panel,#swipe-divider{display:none!important}
+  #hdr-r,#hdr-user,#auth-gate,#sb,#tog,#tb,#bmp,#stb,#at-panel,#measure-box,#sb-backdrop,#err,#fi-panel,#swipe-divider{display:none!important}
   #wrap{height:100vh}
   #hdr{box-shadow:none}
   #mc{width:100%}
@@ -299,6 +320,9 @@ button{font-family:inherit}
 </style>
 </head>
 <body>
+
+<!-- VERIFICAÇÃO DE ACESSO -->
+<div id="auth-gate"><i class="fa-solid fa-spinner fa-spin"></i> Verificando acesso…</div>
 
 <!-- ERROR BANNER -->
 <div id="err"></div>
@@ -315,6 +339,11 @@ button{font-family:inherit}
   <div id="hdr-r">
     <i class="fa-solid fa-map-location-dot"></i>
     <span>SIG Carpina &bull; PE</span>
+  </div>
+  <div id="hdr-user">
+    <span class="u-nome" title="Usuário conectado"><i class="fa-solid fa-circle-user"></i> <span id="u-nome"></span></span>
+    <a class="u-btn" id="u-admin" href="./admin.html" hidden title="Gerenciar usuários e solicitações de acesso"><i class="fa-solid fa-user-shield"></i> <span class="u-txt">Usuários</span></a>
+    <button class="u-btn" id="u-sair" type="button" title="Sair do sistema"><i class="fa-solid fa-right-from-bracket"></i> <span class="u-txt">Sair</span></button>
   </div>
 </header>
 
@@ -539,13 +568,13 @@ function reprojectGeoJSON(geojson){
    ══════════════════════════════════════════════════════════ */
 const LAYER_DEFS=[
   {id:'limites',name:'Limite Municipal (IBGE)',color:'#7B2D8B',kind:'poly',
-   url:'./Arquivos_base/Limites_Carpina_IBGE.geojson',fillOpacity:0.07,weight:2.5,
+   file:'Limites_Carpina_IBGE.geojson',fillOpacity:0.07,weight:2.5,
    title:'Limite Municipal — Carpina (IBGE)',source:'IBGE',updated:'2022',
    labelFn:()=>'Carpina — PE',
    tableFields:['NM_MUN','SIGLA_UF','NM_REGIAO','AREA_KM2','CD_MUN']},
 
   {id:'lotes',name:'Lotes — Cadastro IPTU',color:'#2563EB',kind:'poly',
-   url:'./Arquivos_base/Lote_Cadastro_IPTU.geojson',fillOpacity:0.05,weight:2.2,
+   file:'Lote_Cadastro_IPTU.geojson',fillOpacity:0.05,weight:2.2,
    minZoom:15,zoomStyle:true,source:'Prefeitura / IPTU',updated:'03/2026',
    title:'Lote — Cadastro IPTU',
    labelFn:f=>'Lote IPTU #'+(f.properties.ins_cadastral||f.properties.fid||''),
@@ -553,7 +582,7 @@ const LAYER_DEFS=[
    tableFields:['ins_cadastral','propr_nome','imovel_bairro','imovel_numero','info_uso_imovel','med_area_terreno','med_area_construida_unid']},
 
   {id:'imoveis_incra',name:'Imóveis INCRA',color:'#16A34A',kind:'poly',
-   url:'./Arquivos_base/Imoveis_INCRA_Carpina.geojson',fillOpacity:0.08,weight:1.7,
+   file:'Imoveis_INCRA_Carpina.geojson',fillOpacity:0.08,weight:1.7,
    minZoom:13,source:'INCRA / SIGEF',updated:'2024',
    title:'Imóveis INCRA — Carpina',
    labelFn:f=>f.properties.nome_area||f.properties.codigo_imo||'Imóvel INCRA',
@@ -561,31 +590,31 @@ const LAYER_DEFS=[
    tableFields:['nome_area','codigo_imo','parcela_co','situacao_i','status','registro_m','data_aprov']},
 
   {id:'quadra',name:'Quadra Viária',color:'#a83800',kind:'line',
-   url:'./Arquivos_base/Quadra_viaria_Cadastro.geojson',weight:2.2,minZoom:15,
+   file:'Quadra_viaria_Cadastro.geojson',weight:2.2,minZoom:15,
    source:'Prefeitura',updated:'2024',
    title:'Quadra Viária',labelFn:()=>'Quadra viária'},
 
   {id:'setor01',name:'Setor 01',color:'#2563EB',kind:'poly',group:'setores',fillOpacity:0.10,weight:2.4,
-   url:'./Arquivos_base/Setor_01_Carpina.geojson',title:'Setor 01 — Carpina',
+   file:'Setor_01_Carpina.geojson',title:'Setor 01 — Carpina',
    labelFn:f=>'Setor 01 · '+(f.properties.NAME||''),searchFields:[{k:'NAME',ic:'fa-vector-square',pre:'Setor 01 — '}],tableFields:['NAME','ENCLOSED_A','PERIMETER']},
   {id:'setor02',name:'Setor 02',color:'#7C3AED',kind:'poly',group:'setores',fillOpacity:0.10,weight:2.4,
-   url:'./Arquivos_base/Setor_02_Carpina.geojson',title:'Setor 02 — Carpina',
+   file:'Setor_02_Carpina.geojson',title:'Setor 02 — Carpina',
    labelFn:f=>'Setor 02 · '+(f.properties.NAME||''),searchFields:[{k:'NAME',ic:'fa-vector-square',pre:'Setor 02 — '}],tableFields:['NAME','ENCLOSED_A','PERIMETER']},
   {id:'setor03',name:'Setor 03',color:'#059669',kind:'poly',group:'setores',fillOpacity:0.10,weight:2.4,
-   url:'./Arquivos_base/Setor_03_Carpina.geojson',title:'Setor 03 — Carpina',
+   file:'Setor_03_Carpina.geojson',title:'Setor 03 — Carpina',
    labelFn:f=>'Setor 03 · '+(f.properties.NAME||''),searchFields:[{k:'NAME',ic:'fa-vector-square',pre:'Setor 03 — '}],tableFields:['NAME','ENCLOSED_A','PERIMETER']},
   {id:'setor04',name:'Setor 04',color:'#F59E0B',kind:'poly',group:'setores',fillOpacity:0.10,weight:2.4,
-   url:'./Arquivos_base/Setor_04_Carpina.geojson',title:'Setor 04 — Carpina',
+   file:'Setor_04_Carpina.geojson',title:'Setor 04 — Carpina',
    labelFn:f=>'Setor 04 · '+(f.properties.NAME||''),searchFields:[{k:'NAME',ic:'fa-vector-square',pre:'Setor 04 — '}],tableFields:['NAME','ENCLOSED_A','PERIMETER']},
   {id:'setor05',name:'Setor 05',color:'#DC2626',kind:'poly',group:'setores',fillOpacity:0.10,weight:2.4,
-   url:'./Arquivos_base/Setor_05_Carpina.geojson',title:'Setor 05 — Carpina',
+   file:'Setor_05_Carpina.geojson',title:'Setor 05 — Carpina',
    labelFn:f=>'Setor 05 · '+(f.properties.NAME||''),searchFields:[{k:'NAME',ic:'fa-vector-square',pre:'Setor 05 — '}],tableFields:['NAME','ENCLOSED_A','PERIMETER']},
   {id:'setor06',name:'Setor 06',color:'#0F766E',kind:'poly',group:'setores',fillOpacity:0.10,weight:2.4,
-   url:'./Arquivos_base/Setor_06_Carpina.geojson',title:'Setor 06 — Carpina',
+   file:'Setor_06_Carpina.geojson',title:'Setor 06 — Carpina',
    labelFn:f=>'Setor 06 · '+(f.properties.NAME||''),searchFields:[{k:'NAME',ic:'fa-vector-square',pre:'Setor 06 — '}],tableFields:['NAME','ENCLOSED_A','PERIMETER']},
 
   {id:'logradouros',name:'Logradouros',color:'#4B5563',kind:'line',weight:1.7,
-   url:'./Arquivos_base/Logradouros_Carpina.geojson',title:'Logradouro',minZoom:14,
+   file:'Logradouros_Carpina.geojson',title:'Logradouro',minZoom:14,
    source:'Prefeitura',updated:'2024',
    labelFn:f=>f.properties.NAME||'Logradouro',
    searchFields:[{k:'NAME',ic:'fa-road'}],tableFields:['NAME','LENGTH','BEARING']}
@@ -696,12 +725,11 @@ function buildLayer(def,geojson){
 /* ── carregamento ── */
 let pending=LAYER_DEFS.length;
 function loadLayer(def){
-  fetch(def.url)
-    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+  WG.baixarCamada(def.file)    // bucket privado: o servidor só entrega a usuários aprovados
     .then(data=>{buildLayer(def,reprojectGeoJSON(data));})
     .catch(err=>{
       console.error('Erro ao carregar '+def.name+':',err);
-      showError('<b>Não foi possível carregar algumas camadas.</b> Abra o WebGIS através de um servidor local (ex.: extensão <i>Live Server</i> do VS Code ou <code>python -m http.server</code>) — o navegador bloqueia leitura de arquivos via <code>file://</code>.');
+      showError('<b>Não foi possível carregar algumas camadas.</b> Verifique sua conexão e se os arquivos foram enviados ao bucket <code>camadas</code> do Supabase.');
     })
     .finally(()=>{
       pending--;
@@ -725,7 +753,13 @@ function applyMuniConstraints(){
     map.setMaxBounds(b.pad(0.5));                              // não deixa arrastar para longe do município
   }catch(e){}
 }
-LAYER_DEFS.forEach(loadLayer);
+/* Só busca as camadas depois de confirmar login + aprovação */
+WG.exigirAcesso().then(perfil=>{
+  document.getElementById('u-nome').textContent=perfil.nome;
+  document.getElementById('u-admin').hidden=perfil.papel!=='admin';
+  document.getElementById('u-sair').addEventListener('click',()=>WG.sair('manual'));
+  LAYER_DEFS.forEach(loadLayer);
+});
 
 /* ══════════════════════════════════════════════════════════
    PAINEL DE CAMADAS + LEGENDA (gerado)

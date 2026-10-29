@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Entrar — WebGIS Carpina</title>
+<link rel="stylesheet" href="./lib/fontawesome/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/painel.css">
+</head>
+<body>
+<main class="login-wrap">
+  <div class="card">
+    <div class="card-top">
+      <img src="./Arquivos_base/Logo_Carpina.jpg" alt="Brasão da Prefeitura de Carpina">
+      <h1>WebGIS Municipal de Carpina</h1>
+      <p>Acesso restrito a usuários autorizados</p>
+    </div>
+
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" id="tab-entrar" aria-selected="true" aria-controls="f-entrar" type="button">Entrar</button>
+      <button class="tab" role="tab" id="tab-solicitar" aria-selected="false" aria-controls="f-solicitar" type="button">Solicitar acesso</button>
+    </div>
+
+    <!-- ENTRAR -->
+    <form id="f-entrar" role="tabpanel" aria-labelledby="tab-entrar" autocomplete="on" novalidate>
+      <div id="m-entrar" hidden></div>
+      <div class="fld">
+        <label for="e-email">E-mail</label>
+        <input id="e-email" type="email" autocomplete="username" required maxlength="254">
+      </div>
+      <div class="fld">
+        <label for="e-senha">Senha</label>
+        <div class="pw">
+          <input id="e-senha" type="password" autocomplete="current-password" required maxlength="128">
+          <button type="button" class="ver-senha" aria-label="Mostrar senha" title="Mostrar senha"><i class="fa-solid fa-eye"></i></button>
+        </div>
+      </div>
+      <button class="btn" type="submit" id="b-entrar"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+      <button class="lnk" type="button" id="l-esqueci">Esqueci minha senha</button>
+    </form>
+
+    <!-- SOLICITAR ACESSO -->
+    <form id="f-solicitar" role="tabpanel" aria-labelledby="tab-solicitar" hidden novalidate>
+      <div id="m-solicitar" hidden></div>
+      <div class="fld">
+        <label for="s-nome">Nome completo</label>
+        <input id="s-nome" autocomplete="name" required maxlength="120">
+      </div>
+      <div class="fld">
+        <label for="s-email">E-mail institucional</label>
+        <input id="s-email" type="email" autocomplete="email" required maxlength="254">
+      </div>
+      <div class="row2">
+        <div class="fld">
+          <label for="s-orgao">Órgão / Secretaria</label>
+          <input id="s-orgao" autocomplete="organization" required maxlength="120">
+        </div>
+        <div class="fld">
+          <label for="s-cargo">Cargo <span class="opc">(opcional)</span></label>
+          <input id="s-cargo" autocomplete="organization-title" maxlength="120">
+        </div>
+      </div>
+      <div class="fld">
+        <label for="s-tel">Telefone <span class="opc">(opcional)</span></label>
+        <input id="s-tel" type="tel" autocomplete="tel" maxlength="30">
+      </div>
+      <div class="fld">
+        <label for="s-motivo">Por que você precisa de acesso?</label>
+        <textarea id="s-motivo" required maxlength="1000" placeholder="Ex.: Fiscal de tributos — consulta de lotes do cadastro IPTU"></textarea>
+      </div>
+      <div class="fld">
+        <label for="s-senha">Senha</label>
+        <div class="pw">
+          <input id="s-senha" type="password" autocomplete="new-password" required minlength="10" maxlength="128">
+          <button type="button" class="ver-senha" aria-label="Mostrar senha" title="Mostrar senha"><i class="fa-solid fa-eye"></i></button>
+        </div>
+        <div class="forca" aria-hidden="true"><i id="s-forca"></i></div>
+        <span class="dica">Mínimo de 10 caracteres, com letras maiúsculas, minúsculas e números.</span>
+      </div>
+      <div class="fld">
+        <label for="s-senha2">Confirmar senha</label>
+        <input id="s-senha2" type="password" autocomplete="new-password" required maxlength="128">
+      </div>
+      <label class="chk"><input type="checkbox" id="s-termo" required>
+        <span>Declaro que usarei as informações apenas para fins institucionais e que estou ciente de que os dados cadastrais são protegidos pela LGPD (Lei 13.709/2018) e que meus acessos são registrados.</span></label>
+      <button class="btn" type="submit" id="b-solicitar"><i class="fa-solid fa-paper-plane"></i> Enviar solicitação</button>
+    </form>
+
+    <!-- ESQUECI A SENHA -->
+    <form id="f-esqueci" hidden novalidate>
+      <div id="m-esqueci" hidden></div>
+      <p style="font-size:13px;color:var(--mut)">Informe seu e-mail. Se houver uma conta, você receberá um link para criar uma nova senha.</p>
+      <div class="fld">
+        <label for="r-email">E-mail</label>
+        <input id="r-email" type="email" autocomplete="username" required maxlength="254">
+      </div>
+      <button class="btn" type="submit" id="b-esqueci"><i class="fa-solid fa-envelope"></i> Enviar link</button>
+      <button class="lnk" type="button" id="l-voltar">Voltar para o login</button>
+    </form>
+
+    <!-- NOVA SENHA (após clicar no link do e-mail) -->
+    <form id="f-nova" hidden novalidate>
+      <div id="m-nova" hidden></div>
+      <div class="fld">
+        <label for="n-senha">Nova senha</label>
+        <div class="pw">
+          <input id="n-senha" type="password" autocomplete="new-password" required minlength="10" maxlength="128">
+          <button type="button" class="ver-senha" aria-label="Mostrar senha" title="Mostrar senha"><i class="fa-solid fa-eye"></i></button>
+        </div>
+        <div class="forca" aria-hidden="true"><i id="n-forca"></i></div>
+        <span class="dica">Mínimo de 10 caracteres, com letras maiúsculas, minúsculas e números.</span>
+      </div>
+      <div class="fld">
+        <label for="n-senha2">Confirmar nova senha</label>
+        <input id="n-senha2" type="password" autocomplete="new-password" required maxlength="128">
+      </div>
+      <button class="btn" type="submit" id="b-nova"><i class="fa-solid fa-key"></i> Salvar nova senha</button>
+    </form>
+
+    <div class="card-foot">
+      Prefeitura Municipal de Carpina &bull; Pernambuco<br>
+      Acessos são registrados para fins de auditoria.
+    </div>
+  </div>
+</main>
+
+<script src="./lib/supabase.js"></script>
+<script src="./js/config.js"></script>
+<script src="./js/auth.js"></script>
+<script src="./js/login.js"></script>
+</body>
+</html>
