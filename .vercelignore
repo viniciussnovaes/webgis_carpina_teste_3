@@ -1,10 +1,10 @@
 # Dados cadastrais NÃO são publicados como arquivos estáticos:
 # ficam no bucket privado "camadas" do Supabase (ver docs/SEGURANCA.md).
 # (login desligado por enquanto: os .geojson de dados/camadas/ são publicados)
-dados/*
-!dados/camadas/
-dados/camadas/*
-!dados/camadas/*.geojson
+dados/outros/
+dados/corrigidos/
+dados/ortofoto/
+*.qmd
 tiles/
 *.ecw
 *.vrt

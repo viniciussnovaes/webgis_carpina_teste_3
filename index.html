@@ -729,7 +729,13 @@ function loadLayer(def){
     .then(data=>{buildLayer(def,reprojectGeoJSON(data));})
     .catch(err=>{
       console.error('Erro ao carregar '+def.name+':',err);
-      showError('<b>Não foi possível carregar algumas camadas.</b> Verifique sua conexão e se os arquivos foram enviados ao bucket <code>camadas</code> do Supabase.');
+      const semLogin=(window.WG_CONFIG||{}).EXIGIR_LOGIN===false;
+      showError('<b>Não foi possível carregar a camada '+escapeHtml(def.name)+'</b> ('+escapeHtml(String(err&&err.message||err))+'). '+
+        (location.protocol==='file:'
+          ? 'Abra o WebGIS por um servidor (ex.: <code>python -m http.server</code>) e não com duplo clique no arquivo.'
+          : semLogin
+            ? 'Confira se o arquivo <code>dados/camadas/'+escapeHtml(def.file)+'</code> foi publicado.'
+            : 'Verifique sua conexão e se os arquivos foram enviados ao bucket <code>camadas</code> do Supabase.'));
     })
     .finally(()=>{
       pending--;
