@@ -34,6 +34,38 @@ create table if not exists public.perfis (
   ultimo_acesso timestamptz
 );
 create index if not exists perfis_status_idx on public.perfis(status);
+alter table public.perfis add column if not exists mestre boolean not null default false;
+
+-- ── Administradores mestre ──────────────────────────────────────────
+-- Contas sempre aprovadas e administradoras: ninguém pelo site consegue
+-- bloquear, recusar ou rebaixar. Só se altera por aqui (SQL Editor).
+create table if not exists public.admins_mestre (
+  email text primary key check (email = lower(email))
+);
+insert into public.admins_mestre (email) values ('v.viniciuspires96@gmail.com')
+on conflict (email) do nothing;
+
+create or replace function public.eh_email_mestre(p_email text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.admins_mestre where email = lower(p_email));
+$$;
+
+-- Qualquer UPDATE num perfil mestre mantém aprovado + admin.
+create or replace function public.proteger_mestre()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.mestre or public.eh_email_mestre(new.email) then
+    new.mestre := true;
+    new.status := 'aprovado';
+    new.papel  := 'admin';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists proteger_mestre on public.perfis;
+create trigger proteger_mestre
+  before update on public.perfis
+  for each row execute function public.proteger_mestre();
 
 -- ── Log de auditoria ────────────────────────────────────────────────
 create table if not exists public.log_acessos (
@@ -63,9 +95,12 @@ $$;
 -- Status e papel NUNCA vêm dos metadados enviados pelo navegador.
 create or replace function public.criar_perfil()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+declare
+  m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  mestre boolean := public.eh_email_mestre(new.email);
 begin
-  insert into public.perfis (id, email, nome, orgao, cargo, telefone, motivo)
+  insert into public.perfis (id, email, nome, orgao, cargo, telefone, motivo,
+                             status, papel, mestre, decidido_em)
   values (
     new.id,
     new.email,
@@ -73,7 +108,11 @@ begin
     left(nullif(trim(m->>'orgao'), ''), 120),
     left(nullif(trim(m->>'cargo'), ''), 120),
     left(nullif(trim(m->>'telefone'), ''), 30),
-    left(nullif(trim(m->>'motivo'), ''), 1000)
+    left(nullif(trim(m->>'motivo'), ''), 1000),
+    case when mestre then 'aprovado' else 'pendente' end::public.status_acesso,
+    case when mestre then 'admin' else 'usuario' end,
+    mestre,
+    case when mestre then now() end
   )
   on conflict (id) do nothing;
   insert into public.log_acessos (usuario, email, evento)
@@ -158,6 +197,9 @@ declare alvo text;
 begin
   if not public.eh_admin() then raise exception 'acesso negado'; end if;
   if p_usuario = auth.uid() then raise exception 'você não pode alterar o próprio status'; end if;
+  if exists(select 1 from public.perfis where id = p_usuario and mestre) then
+    raise exception 'o administrador mestre não pode ser alterado';
+  end if;
   update public.perfis
      set status = p_status, decidido_em = now(), decidido_por = auth.uid()
    where id = p_usuario
@@ -175,6 +217,9 @@ begin
   if not public.eh_admin() then raise exception 'acesso negado'; end if;
   if p_usuario = auth.uid() then raise exception 'você não pode alterar o próprio papel'; end if;
   if p_papel not in ('usuario','admin') then raise exception 'papel inválido'; end if;
+  if exists(select 1 from public.perfis where id = p_usuario and mestre) then
+    raise exception 'o administrador mestre não pode ser alterado';
+  end if;
   update public.perfis set papel = p_papel where id = p_usuario and status = 'aprovado'
   returning email into alvo;
   if alvo is null then raise exception 'só usuários aprovados podem virar administradores'; end if;
@@ -184,6 +229,10 @@ begin
 end $$;
 
 -- Funções: ninguém anônimo executa; usuários logados só as RPCs.
+revoke all on public.admins_mestre from anon, authenticated;
+alter table public.admins_mestre enable row level security;
+revoke execute on function public.eh_email_mestre(text), public.proteger_mestre()
+  from public, anon, authenticated;
 revoke execute on function public.eh_admin(), public.eh_aprovado(), public.criar_perfil(),
   public.registrar_acesso(), public.registrar_saida(text), public.admin_listar_usuarios(),
   public.admin_definir_status(uuid, public.status_acesso), public.admin_definir_papel(uuid, text)
@@ -204,6 +253,12 @@ create policy "camadas: leitura por aprovados" on storage.objects
   using (bucket_id = 'camadas' and public.eh_aprovado());
 
 -- Upload/alteração dos arquivos: apenas pelo painel do Supabase (service role).
+
+-- ── Aplica a regra de mestre a contas que já existem ────────────────
+update public.perfis
+   set mestre = true, status = 'aprovado', papel = 'admin',
+       decidido_em = coalesce(decidido_em, now())
+ where public.eh_email_mestre(email);
 
 -- ════════════════════════════════════════════════════════════════════
 --  PRIMEIRO ADMINISTRADOR — rode DEPOIS de solicitar acesso em login.html

@@ -5,11 +5,11 @@
 | # | Gravidade | Problema | Situação |
 |---|-----------|----------|----------|
 | 1 | **Crítica** | O repositório `github.com/viniciussnovaes/webgis_carpina_teste_2` é **público** e contém os GeoJSON do cadastro, incluindo **nome de proprietários** (`propr_nome`) — dado pessoal protegido pela LGPD. | **Ação manual necessária** (passo 8). |
-| 2 | **Crítica** | No Vercel, os GeoJSON eram servidos como arquivos estáticos: qualquer pessoa com a URL (`/Arquivos_base/Lote_Cadastro_IPTU.geojson`) baixava tudo, sem login. | Corrigido: dados vão para um bucket **privado** no Supabase; `.vercelignore` impede a publicação dos `.geojson`. |
+| 2 | **Crítica** | No Vercel, os GeoJSON eram servidos como arquivos estáticos: qualquer pessoa com a URL (`/dados/camadas/Lote_Cadastro_IPTU.geojson`) baixava tudo, sem login. | Corrigido: dados vão para um bucket **privado** no Supabase; `.vercelignore` impede a publicação dos `.geojson`. |
 | 3 | Alta | Sistema sem autenticação. | Corrigido: login com e-mail + senha, cadastro com aprovação do administrador. |
 | 4 | Média | Sem cabeçalhos de segurança (CSP, proteção contra clickjacking, HSTS). | Corrigido em `vercel.json`. |
 | 5 | Média | Páginas indexáveis por buscadores. | Corrigido: `noindex` (meta + cabeçalho). |
-| 6 | Baixa | Arquivos soltos: `index copy.html`, `Arquivos_base/Imoveis_INCRA.geojson` (45 MB, não usado). | Excluídos do deploy; recomendo apagar ou mover para fora da pasta. |
+| 6 | Baixa | Arquivos soltos: `index copy.html`, `dados/outros/Imoveis_INCRA.geojson` (45 MB, não usado). | Excluídos do deploy; recomendo apagar ou mover para fora da pasta. |
 
 Pontos que já estavam bons: os atributos exibidos no mapa passam por `escapeHtml` (sem XSS a partir dos dados) e as bibliotecas são locais.
 
@@ -54,7 +54,7 @@ Usuário aprovado ──► index.html ──► baixa camadas do bucket privado
 
 1. **Crie um projeto** em [supabase.com](https://supabase.com) (plano gratuito atende; região *South America (São Paulo)*).
 2. **Banco**: *SQL Editor → New query*, cole todo o `supabase/setup.sql` e clique em *Run*.
-3. **Camadas**: *Storage → bucket `camadas`* (criado pelo script, privado) → envie estes arquivos de `Arquivos_base/` com o mesmo nome:
+3. **Camadas**: *Storage → bucket `camadas`* (criado pelo script, privado) → envie estes arquivos de `dados/camadas/` com o mesmo nome:
    `Limites_Carpina_IBGE.geojson`, `Lote_Cadastro_IPTU.geojson`, `Imoveis_INCRA_Carpina.geojson`, `Quadra_viaria_Cadastro.geojson`, `Setor_01_Carpina.geojson` … `Setor_06_Carpina.geojson`, `Logradouros_Carpina.geojson`.
    Para atualizar uma camada depois, basta reenviar o arquivo com o mesmo nome.
 4. **Autenticação** (*Authentication*):
@@ -74,7 +74,7 @@ Usuário aprovado ──► index.html ──► baixa camadas do bucket privado
 
 ### Verificação após o deploy
 
-- Abrir `https://SEU-DOMINIO/Arquivos_base/Lote_Cadastro_IPTU.geojson` deve dar **404**.
+- Abrir `https://SEU-DOMINIO/dados/camadas/Lote_Cadastro_IPTU.geojson` deve dar **404**.
 - Abrir `https://SEU-DOMINIO/` sem login deve levar para `/login`.
 - Um usuário pendente deve ver “aguardando aprovação” e não entrar.
 

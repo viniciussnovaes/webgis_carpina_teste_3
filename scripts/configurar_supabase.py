@@ -135,7 +135,7 @@ def chaves(ref, tok):
 def enviar_camadas(ref, service):
     base = f"https://{ref}.supabase.co/storage/v1/object/camadas"
     for nome in CAMADAS:
-        arq = RAIZ / "Arquivos_base" / nome
+        arq = RAIZ / "dados" / "camadas" / nome
         req("POST", f"{base}/{nome}", service, arq.read_bytes(), tipo="application/json",
             extra={"apikey": service, "x-upsert": "true"})
         print(f"  + {nome} ({arq.stat().st_size / 1024:.0f} KB)")

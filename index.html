@@ -330,7 +330,7 @@ html:not(.wg-auth-ok) #hdr,html:not(.wg-auth-ok) #wrap{visibility:hidden}
 <!-- HEADER -->
 <header id="hdr">
   <div id="hdr-l">
-    <img id="hdr-logo" src="./Arquivos_base/Logo_Carpina.jpg" alt="Brasão da Prefeitura de Carpina">
+    <img id="hdr-logo" src="./assets/img/Logo_Carpina.jpg" alt="Brasão da Prefeitura de Carpina">
     <div id="hdr-title">
       <h1>WebGIS Municipal de Carpina</h1>
       <p>Prefeitura Municipal de Carpina &bull; Pernambuco &bull; Sistema de Informações Geográficas</p>
@@ -753,6 +753,14 @@ function applyMuniConstraints(){
     map.setMaxBounds(b.pad(0.5));                              // não deixa arrastar para longe do município
   }catch(e){}
 }
+if((window.WG_CONFIG||{}).EXIGIR_LOGIN===false){
+  /* Login desligado: abre o mapa direto e lê as camadas locais */
+  WG.baixarCamada=arquivo=>fetch('./dados/camadas/'+encodeURIComponent(arquivo))
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
+  document.getElementById('hdr-user').style.display='none';
+  document.documentElement.classList.add('wg-auth-ok');
+  LAYER_DEFS.forEach(loadLayer);
+}else{
 /* Só busca as camadas depois de confirmar login + aprovação */
 WG.exigirAcesso().then(perfil=>{
   document.getElementById('u-nome').textContent=perfil.nome;
@@ -760,6 +768,7 @@ WG.exigirAcesso().then(perfil=>{
   document.getElementById('u-sair').addEventListener('click',()=>WG.sair('manual'));
   LAYER_DEFS.forEach(loadLayer);
 });
+}
 
 /* ══════════════════════════════════════════════════════════
    PAINEL DE CAMADAS + LEGENDA (gerado)

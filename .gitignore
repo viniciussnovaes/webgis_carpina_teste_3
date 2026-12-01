@@ -1,7 +1,8 @@
 # Configurações locais do Claude Code (específicas da máquina)
 .claude/settings.local.json
 
-# Backups locais
+# Backups locais e versões antigas
+arquivo/
 index_backup.html
 *_backup.html
 
