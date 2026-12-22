@@ -55,7 +55,7 @@ Usuário aprovado ──► index.html ──► baixa camadas do bucket privado
 1. **Crie um projeto** em [supabase.com](https://supabase.com) (plano gratuito atende; região *South America (São Paulo)*).
 2. **Banco**: *SQL Editor → New query*, cole todo o `supabase/setup.sql` e clique em *Run*.
 3. **Camadas**: *Storage → bucket `camadas`* (criado pelo script, privado) → envie estes arquivos de `dados/camadas/` com o mesmo nome:
-   `Limites_Carpina_IBGE.geojson`, `Lote_Cadastro_IPTU.geojson`, `Imoveis_INCRA_Carpina.geojson`, `Quadra_viaria_Cadastro.geojson`, `Setor_01_Carpina.geojson` … `Setor_06_Carpina.geojson`, `Logradouros_Carpina.geojson`.
+   `Limites_Carpina_IBGE.geojson`, `Lote_Cadastro_IPTU.geojson`, `Imoveis_INCRA_Carpina.geojson`, `Setor_01_Carpina.geojson` … `Setor_06_Carpina.geojson`, `Logradouros_Carpina.geojson`.
    Para atualizar uma camada depois, basta reenviar o arquivo com o mesmo nome.
 4. **Autenticação** (*Authentication*):
    - *Sign In / Providers → Email*: deixe **Confirm email** ligado e *Allow new users to sign up* ligado (é o que permite solicitar acesso).

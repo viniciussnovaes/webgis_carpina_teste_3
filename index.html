@@ -589,11 +589,6 @@ const LAYER_DEFS=[
    searchFields:[{k:'nome_area',ic:'fa-building'},{k:'codigo_imo',ic:'fa-hashtag'},{k:'registro_m',ic:'fa-file'}],
    tableFields:['nome_area','codigo_imo','parcela_co','situacao_i','status','registro_m','data_aprov']},
 
-  {id:'quadra',name:'Quadra Viária',color:'#a83800',kind:'line',
-   file:'Quadra_viaria_Cadastro.geojson',weight:2.2,minZoom:15,
-   source:'Prefeitura',updated:'2024',
-   title:'Quadra Viária',labelFn:()=>'Quadra viária'},
-
   {id:'setor01',name:'Setor 01',color:'#2563EB',kind:'poly',group:'setores',fillOpacity:0.10,weight:2.4,
    file:'Setor_01_Carpina.geojson',title:'Setor 01 — Carpina',
    labelFn:f=>'Setor 01 · '+(f.properties.NAME||''),searchFields:[{k:'NAME',ic:'fa-vector-square',pre:'Setor 01 — '}],tableFields:['NAME','ENCLOSED_A','PERIMETER']},
@@ -628,12 +623,10 @@ const LAYER_DEFS=[
    searchFields:[{k:'quadra',ic:'fa-vector-square',pre:'Quadra '}],
    tableFields:['quadra','obs']},
 
-  {id:'lotes_jb',name:'Lotes — Jardim do Bosque',color:'#2CA25F',kind:'poly',
-   file:'Lotes_Jardim_do_Bosque.geojson',fillOpacity:0.28,weight:1.6,minZoom:15,
+  {id:'lotes_jb',name:'Lotes — Jardim do Bosque',color:'#FF5A1F',kind:'poly',
+   file:'Lotes_Jardim_do_Bosque.geojson',fillOpacity:0,weight:1.6,minZoom:15,
    source:'Vetorização TPF + fichas cadastrais',updated:'12/2026',
    title:'Lote — Jardim do Bosque',
-   colorBy:'status',
-   colorMap:{'OK':'#2CA25F','VERIFICAR':'#FDAE38','DIVERGENTE':'#E31A1C','SEM FICHA':'#7A0177'},
    labelFn:f=>'Quadra '+(f.properties.quadra||'')+' · Lote '+(f.properties.ficha_lote||'s/ ficha')+' · '+(f.properties.status||''),
    searchFields:[{k:'id_lote',ic:'fa-barcode'},{k:'ficha_proprietario',ic:'fa-user'}],
    tableFields:['id_lote','quadra','ficha_lote','status','area_desenho','ficha_area_ficha','dif_area_pct','ficha_proprietario','ficha_natureza']}
@@ -886,7 +879,7 @@ function renderLayerControls(){
   LAYER_DEFS.forEach(d=>{
     if(d.group==='setores') return; // tratados no bloco de grupo
     html+=block(d,false);
-    if(d.id==='quadra'){
+    if(d.id==='imoveis_incra'){
       // grupo de setores (com legenda de cores real embutida)
       const sets=LAYER_DEFS.filter(s=>s.group==='setores');
       const swatches=sets.map(s=>'<span class="sw"><i style="background:'+s.color+'"></i>'+escapeHtml(s.name)+'</span>').join('');

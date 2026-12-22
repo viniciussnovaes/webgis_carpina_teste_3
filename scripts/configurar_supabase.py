@@ -34,7 +34,7 @@ UA = "webgis-carpina-setup/1.0"
 REGIAO = "sa-east-1"  # São Paulo
 CAMADAS = [
     "Limites_Carpina_IBGE.geojson", "Lote_Cadastro_IPTU.geojson", "Imoveis_INCRA_Carpina.geojson",
-    "Quadra_viaria_Cadastro.geojson", "Setor_01_Carpina.geojson", "Setor_02_Carpina.geojson",
+    "Setor_01_Carpina.geojson", "Setor_02_Carpina.geojson",
     "Setor_03_Carpina.geojson", "Setor_04_Carpina.geojson", "Setor_05_Carpina.geojson",
     "Setor_06_Carpina.geojson", "Logradouros_Carpina.geojson",
 ]
