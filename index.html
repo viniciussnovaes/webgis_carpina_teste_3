@@ -617,7 +617,26 @@ const LAYER_DEFS=[
    file:'Logradouros_Carpina.geojson',title:'Logradouro',minZoom:14,
    source:'Prefeitura',updated:'2024',
    labelFn:f=>f.properties.NAME||'Logradouro',
-   searchFields:[{k:'NAME',ic:'fa-road'}],tableFields:['NAME','LENGTH','BEARING']}
+   searchFields:[{k:'NAME',ic:'fa-road'}],tableFields:['NAME','LENGTH','BEARING']},
+
+  /* ── Loteamento Jardim do Bosque (vetorização sobre a ortofoto, 12/2026) ── */
+  {id:'quadras_jb',name:'Quadras — Jardim do Bosque',color:'#FFD400',kind:'poly',
+   file:'Quadras_Jardim_do_Bosque.geojson',fillOpacity:0,weight:3,minZoom:14,
+   source:'Vetorização TPF',updated:'12/2026',
+   title:'Quadra — Jardim do Bosque',
+   labelFn:f=>'Quadra '+(f.properties.quadra||''),
+   searchFields:[{k:'quadra',ic:'fa-vector-square',pre:'Quadra '}],
+   tableFields:['quadra','obs']},
+
+  {id:'lotes_jb',name:'Lotes — Jardim do Bosque',color:'#2CA25F',kind:'poly',
+   file:'Lotes_Jardim_do_Bosque.geojson',fillOpacity:0.28,weight:1.6,minZoom:15,
+   source:'Vetorização TPF + fichas cadastrais',updated:'12/2026',
+   title:'Lote — Jardim do Bosque',
+   colorBy:'status',
+   colorMap:{'OK':'#2CA25F','VERIFICAR':'#FDAE38','DIVERGENTE':'#E31A1C','SEM FICHA':'#7A0177'},
+   labelFn:f=>'Quadra '+(f.properties.quadra||'')+' · Lote '+(f.properties.ficha_lote||'s/ ficha')+' · '+(f.properties.status||''),
+   searchFields:[{k:'id_lote',ic:'fa-barcode'},{k:'ficha_proprietario',ic:'fa-user'}],
+   tableFields:['id_lote','quadra','ficha_lote','status','area_desenho','ficha_area_ficha','dif_area_pct','ficha_proprietario','ficha_natureza']}
 ];
 const DEF_BY_ID={};LAYER_DEFS.forEach(d=>DEF_BY_ID[d.id]=d);
 
@@ -647,20 +666,68 @@ const baseLayers={
   topo:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://opentopomap.org">OpenTopoMap</a>',maxNativeZoom:17,maxZoom:22})
 };
 baseLayers.osm.addTo(map);
+
+/* ── Ortofoto (recorte do loteamento Jardim do Bosque) ──
+   Tiles XYZ WebP gerados com gdal2tiles a partir do GeoTIFF de 4 cm (zoom 15–21).
+   Fica num pane próprio: acima do mapa base, abaixo das camadas vetoriais e do comparador. */
+map.createPane('orthoPane').style.zIndex=240;
+const ORTHO={
+  name:'Ortofoto — Jardim do Bosque',minZoom:15,
+  bounds:L.latLngBounds([-7.86106,-35.23550],[-7.85434,-35.23093]),
+  wanted:true,opacity:1
+};
+ORTHO.layer=L.tileLayer('./ortofoto/jardim_do_bosque/{z}/{x}/{y}.webp',{
+  pane:'orthoPane',bounds:ORTHO.bounds,minZoom:ORTHO.minZoom,maxNativeZoom:21,maxZoom:22,
+  attribution:'Ortofoto &copy; Prefeitura de Carpina'
+});
+ORTHO.layer.addTo(map);
+function toggleOrtho(src){
+  ORTHO.wanted=src.checked;
+  if(ORTHO.wanted) ORTHO.layer.addTo(map); else map.removeLayer(ORTHO.layer);
+  updateOrthoHint();
+}
+function setOrthoOpacity(input){
+  ORTHO.opacity=input.value/100; ORTHO.layer.setOpacity(ORTHO.opacity);
+  const v=input.parentElement.querySelector('.opa-val'); if(v) v.textContent=Math.round(input.value)+'%';
+}
+function zoomToOrtho(){
+  const ck=document.getElementById('ck-ortho');
+  if(ck&&!ck.checked){ck.checked=true;toggleOrtho(ck);}
+  map.fitBounds(ORTHO.bounds,{padding:[20,20]});
+}
+function updateOrthoHint(){
+  const hidden=ORTHO.wanted&&map.getZoom()<ORTHO.minZoom;
+  const note=document.getElementById('zn-ortho'),block=document.getElementById('blk-ortho');
+  if(note) note.classList.toggle('show',hidden);
+  if(block) block.classList.toggle('dim',hidden);
+}
 L.control.scale({imperial:false,metric:true,position:'bottomright'}).addTo(map);
 map.attributionControl.addAttribution('Dados: Limites &copy; IBGE · Imóveis rurais &copy; INCRA/SIGEF · Cadastro &copy; Prefeitura de Carpina');
 
 /* Reage a mudança de zoom: reestiliza lotes, aplica visibilidade por escala e atualiza avisos */
 map.on('zoomend',()=>{
-  LAYER_DEFS.forEach(d=>{ if(d.zoomStyle){const l=layers[d.id]; if(l&&l.setStyle) l.setStyle(baseStyle(d));} });
+  LAYER_DEFS.forEach(d=>{ if(d.zoomStyle){const l=layers[d.id]; if(l&&l.setStyle) l.setStyle(f=>baseStyle(d,f));} });
+  updateOrthoHint();
   reconcileAllLayers();
   updateLayerStatus();
   updateLayerHints();
 });
 
 /* ── estilos ── */
-function baseStyle(def){
+/* cor da feição: fixa da camada ou por categoria (colorBy/colorMap) */
+function featureColor(def,f){
+  if(def.colorBy&&def.colorMap&&f&&f.properties){
+    const c=def.colorMap[f.properties[def.colorBy]];
+    if(c) return c;
+  }
+  return def.color;
+}
+function baseStyle(def,f){
   const o=def._opacity;
+  if(def.colorBy){
+    const c=featureColor(def,f);
+    return {color:c,weight:def.weight,opacity:0.95*o,fillColor:c,fillOpacity:(def.fillOpacity||0)*o};
+  }
   if(def.kind==='line') return {color:def.color,weight:def.weight,opacity:0.95*o,fillOpacity:0};
   // Lotes: em zoom médio, preenchimento sutil sem contorno (evita "borrão" de contornos densos);
   // contorno + preenchimento só em zoom alto.
@@ -686,12 +753,12 @@ function reconcileAllLayers(){ LAYER_DEFS.forEach(applyLayerVisibility); }
 /* ── criação da camada ── */
 function buildLayer(def,geojson){
   const gj=L.geoJSON(geojson,{
-    style:()=>baseStyle(def),
+    style:f=>baseStyle(def,f),
     onEachFeature(f,l){
       layerFeatures[def.id].push({props:f.properties||{},layer:l});
       l.on('click',()=>{ if(Measure.active) return; showInfo(f.properties,def.title||def.name,l,def); });
       const lbl=def.labelFn?def.labelFn(f):def.name;
-      l.bindTooltip('<strong style="color:'+def.color+'">'+escapeHtml(lbl)+'</strong>',{sticky:true,direction:'top'});
+      l.bindTooltip('<strong style="color:'+featureColor(def,f)+'">'+escapeHtml(lbl)+'</strong>',{sticky:true,direction:'top'});
       l.on('mouseover',()=>{
         if(highlighted&&highlighted.layer===l) return;
         if(l.setStyle) l.setStyle({weight:def.weight+1.5,fillOpacity:Math.min((def.fillOpacity||0)+0.12,0.5)*def._opacity});
@@ -798,9 +865,23 @@ function renderLayerControls(){
     '<div class="zoom-note" id="zn-'+d.id+'"><i class="fa-solid fa-magnifying-glass-plus"></i> Aparece ao aproximar (zoom '+d.minZoom+'+)</div>';
   const metaRow=d=> !d.updated?'':
     '<div class="lyr-meta">'+(d.source?escapeHtml(d.source)+' · ':'')+'atualizado '+escapeHtml(d.updated)+'</div>';
+  const catLegend=d=> !d.colorMap?'':
+    '<div class="lyr-swatch-multi">'+Object.keys(d.colorMap).map(k=>
+      '<span class="sw"><i style="background:'+d.colorMap[k]+'"></i>'+escapeHtml(k)+'</span>').join('')+'</div>';
   const block=(d,child)=>
     '<div class="lyr-block'+(child?' child':'')+'" id="blk-'+d.id+'"><div class="lyr">'+rowInner(d)+'</div>'+
-    opacityRow(d)+zoomNote(d)+metaRow(d)+'</div>';
+    catLegend(d)+opacityRow(d)+zoomNote(d)+metaRow(d)+'</div>';
+
+  // Ortofoto (raster) no topo da lista
+  html+='<div class="lyr-block" id="blk-ortho"><div class="lyr">'+
+    '<input type="checkbox" id="ck-ortho" checked aria-label="'+escapeHtml(ORTHO.name)+'" onchange="toggleOrtho(this)">'+
+    '<span class="lyr-dot" style="background:linear-gradient(135deg,#6b8e4e,#a08a5c,#8aa0a8);border-color:#555"></span>'+
+    '<span class="lyr-name" onclick="document.getElementById(\'ck-ortho\').click()">'+escapeHtml(ORTHO.name)+'</span>'+
+    '<button class="lyr-action" type="button" title="Zoom para a ortofoto" aria-label="Zoom para a ortofoto" onclick="zoomToOrtho()"><i class="fa-solid fa-magnifying-glass"></i></button>'+
+    '</div>'+
+    '<div class="opa-row"><i class="fa-solid fa-droplet"></i><input type="range" min="0" max="100" value="100" aria-label="Opacidade da ortofoto" oninput="setOrthoOpacity(this)"><span class="opa-val">100%</span></div>'+
+    '<div class="zoom-note" id="zn-ortho"><i class="fa-solid fa-magnifying-glass-plus"></i> Aparece ao aproximar (zoom '+ORTHO.minZoom+'+)</div>'+
+    '<div class="lyr-meta">Ortofoto 4 cm/pixel · recorte do loteamento</div></div>';
 
   LAYER_DEFS.forEach(d=>{
     if(d.group==='setores') return; // tratados no bloco de grupo
@@ -825,6 +906,7 @@ function renderLayerControls(){
   host.innerHTML=html;
 }
 renderLayerControls();
+updateOrthoHint();
 
 /* ══════════════════════════════════════════════════════════
    CONTROLE DE CAMADAS
@@ -883,7 +965,7 @@ function setLayerOpacity(id,input){
   const def=DEF_BY_ID[id];const layer=layers[id];
   const val=typeof input==='object'?input.value:input;
   def._opacity=val/100;
-  if(layer&&layer.setStyle) layer.setStyle(baseStyle(def));
+  if(layer&&layer.setStyle) layer.setStyle(f=>baseStyle(def,f));
   if(typeof input==='object'){
     const v=input.parentElement.querySelector('.opa-val');
     if(v) v.textContent=Math.round(val)+'%';
@@ -906,7 +988,12 @@ const LABELS={
   AREA_KM2:'Área (km²)',NM_RGI:'RGI',NM_RGINT:'RGINT',fid:'ID',ins_cadastral:'Inscrição Cadastral',
   propr_nome:'Proprietário',propr_nome_munic:'Município',imovel_bairro:'Bairro',imovel_numero:'Número',
   info_uso_imovel:'Uso do Imóvel',med_area_terreno:'Área Terreno',med_area_construida_unid:'Área Construída',
-  NAME:'Nome',LENGTH:'Comprimento',PERIMETER:'Perímetro',ENCLOSED_A:'Área'
+  NAME:'Nome',LENGTH:'Comprimento',PERIMETER:'Perímetro',ENCLOSED_A:'Área',
+  id_lote:'Inscrição (ID do lote)',quadra:'Quadra',area_desenho:'Área desenhada (m²)',dif_area_pct:'Diferença de área (%)',
+  status:'Status',obs:'Observação',data_vetorizacao:'Data da vetorização',operador:'Operador',
+  ficha_lote:'Lote (ficha)',ficha_ref_loteamento:'Ref. loteamento',ficha_testada:'Testada (m)',
+  ficha_profundidade:'Profundidade (m)',ficha_area_ficha:'Área na ficha (m²)',ficha_n_fichas:'Nº de fichas',
+  ficha_natureza:'Natureza',ficha_proprietario:'Proprietário (ficha)'
 };
 let highlighted=null;
 let selectedFeature=null;   // {props, layer, def} — feição atualmente selecionada
